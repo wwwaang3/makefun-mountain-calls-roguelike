@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When the Mountain Calls — ASCII Roguelike</title>
+<style>
+  :root {
+    --bg: #0b0f14;
+    --panel: #121821;
+    --panel-alt: #161f2b;
+    --border: #2b3848;
+    --border-bright: #49607a;
+    --text: #e6edf5;
+    --muted: #93a4b8;
+    --amber: #f7b955;
+    --cyan: #66d9ef;
+    --emerald: #6ee7b7;
+    --crimson: #f87171;
+    --violet: #c084fc;
+    --font-mono: 'JetBrains Mono', 'SF Mono', 'Menlo', 'Monaco', 'Consolas', monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.35;
+  }
+  .shell {
+    display: grid;
+    grid-template-rows: 44px 42px 1fr 26px;
+    width: 100vw;
+    height: 100vh;
+    max-width: 1440px;
+    margin: 0 auto;
+    padding: 5px 12px 5px;
+    gap: 6px;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0 12px;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .brand h1 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    color: var(--amber);
+  }
+  .pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 12px;
+    font-weight: 700;
+    border: 1px solid var(--border-bright);
+    background: var(--panel-alt);
+    color: var(--cyan);
+  }
+  .pill.phase-return {
+    color: #ffd1dc;
+    border-color: #a855f7;
+    background: #2c1638;
+  }
+  .pill.phase-ended {
+    color: #fee2e2;
+    border-color: var(--crimson);
+    background: #3b171b;
+  }
+  .controls-bar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  button.btn {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text);
+    background: var(--panel-alt);
+    border: 1px solid var(--border-bright);
+    border-radius: 4px;
+    padding: 4px 10px;
+    cursor: pointer;
+  }
+  button.btn:hover { background: #223042; border-color: var(--amber); }
+  .pass-ribbon {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 5px;
+    align-items: stretch;
+  }
+  .reg-node {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 3px 6px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--panel);
+    overflow: hidden;
+  }
+  .reg-node.active {
+    border: 2px solid var(--amber);
+    background: #241e14;
+  }
+  .reg-node.visited {
+    border-color: #3a574b;
+    background: #11201a;
+  }
+  .reg-node.altered {
+    border-color: #9333ea;
+    background: #241432;
+  }
+  .reg-node.collapsed {
+    border-color: #dc2626;
+    background: #281317;
+  }
+  .reg-top {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--muted);
+  }
+  .reg-node.active .reg-top { color: var(--amber); }
+  .reg-name {
+    font-size: 11px;
+    font-weight: 700;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--text);
+  }
+  .main-grid {
+    display: grid;
+    grid-template-columns: 365px 1fr;
+    gap: 10px;
+    min-height: 0;
+  }
+  .sidebar {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-height: 0;
+  }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 9px;
+  }
+  .card-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 4px;
+    border-bottom: 1px solid #202a36;
+    padding-bottom: 2px;
+  }
+  .quest-name {
+    font-size: 13px;
+    font-weight: 800;
+    color: var(--amber);
+    margin-bottom: 3px;
+  }
+  .clue-box {
+    background: #171f2c;
+    border-left: 3px solid var(--cyan);
+    padding: 4px 7px;
+    font-size: 11.5px;
+    line-height: 1.25;
+    color: #d6effa;
+    border-radius: 0 4px 4px 0;
+  }
+  .clue-tag {
+    font-weight: 800;
+    color: var(--cyan);
+  }
+  .clue-tag.verified { color: var(--emerald); }
+  .stat-row {
+    display: grid;
+    grid-template-columns: 70px 1fr 46px;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 3px;
+    font-size: 11.5px;
+    font-weight: 700;
+  }
+  .bar-track {
+    height: 8px;
+    background: #0a0e13;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .bar-fill { height: 100%; transition: width 0.15s ease; }
+  .bar-hp { background: #ef4444; }
+  .bar-warmth { background: #f59e0b; }
+  .bar-stamina { background: #38bdf8; }
+  .meta-line {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .gear-card {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+  .gear-list {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    overflow: hidden;
+  }
+  .gear-item {
+    display: flex;
+    flex-direction: column;
+    background: var(--panel-alt);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2.5px 7px;
+  }
+  .gear-item.empty { opacity: 0.5; border-style: dashed; }
+  .gear-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--emerald);
+  }
+  .gear-item.empty .gear-head { color: var(--muted); }
+  .gear-desc {
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .stage {
+    display: grid;
+    grid-template-rows: 32px 1fr 222px;
+    gap: 6px;
+    min-height: 0;
+  }
+  .stage-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0 10px;
+    overflow: hidden;
+  }
+  .region-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: var(--text);
+    white-space: nowrap;
+  }
+  .legend {
+    font-size: 10.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .map-wrap {
+    position: relative;
+    background: #080b0f;
+    border: 1px solid var(--border-bright);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+  }
+  #map-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  .deck {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .explore-deck {
+    display: grid;
+    grid-template-columns: 1.45fr 1fr;
+    gap: 10px;
+    height: 100%;
+  }
+  .log-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 12px;
+    overflow: hidden;
+  }
+  .log-entry {
+    padding: 3px 6px;
+    border-radius: 3px;
+    background: #0d1219;
+    border-left: 2px solid var(--border-bright);
+    color: #d3dde9;
+  }
+  .log-entry.warn { border-left-color: var(--amber); color: #fde68a; }
+  .log-entry.danger { border-left-color: var(--crimson); color: #fecaca; }
+  .log-entry.good { border-left-color: var(--emerald); color: #a7f3d0; }
+  .help-box {
+    background: #0d1219;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 7px 9px;
+    font-size: 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+  .kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    border: 1px solid var(--border-bright);
+    border-radius: 3px;
+    background: #1b2432;
+    color: var(--amber);
+    font-weight: 800;
+    font-size: 11px;
+  }
+  .encounter-head {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    margin-bottom: 6px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 4px;
+  }
+  .encounter-title {
+    font-size: 14px;
+    font-weight: 800;
+    color: var(--amber);
+  }
+  .encounter-sub {
+    font-size: 12px;
+    color: #cbd5e1;
+  }
+  .choices-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+  }
+  .choice-card {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    text-align: left;
+    font-family: var(--font-mono);
+    background: #131c28;
+    border: 1px solid var(--border-bright);
+    border-radius: 5px;
+    padding: 7px 9px;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .choice-card:hover:not(:disabled) {
+    border-color: var(--amber);
+    background: #1c2838;
+  }
+  .choice-card.locked {
+    opacity: 0.45;
+    border-color: #3a2b2e;
+    cursor: not-allowed;
+  }
+  .choice-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+    margin-bottom: 3px;
+  }
+  .choice-key {
+    font-size: 12px;
+    font-weight: 800;
+    color: var(--amber);
+  }
+  .choice-tag {
+    font-size: 10px;
+    font-weight: 800;
+    padding: 1px 5px;
+    border-radius: 3px;
+    background: #19302a;
+    color: var(--emerald);
+    border: 1px solid #2e6b58;
+  }
+  .choice-tag.cost {
+    background: #2e2018;
+    color: var(--amber);
+    border-color: #7c4d25;
+  }
+  .choice-tag.missing {
+    background: #33191d;
+    color: var(--crimson);
+    border-color: #7f1d1d;
+  }
+  .choice-label {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #ffffff;
+    margin-bottom: 3px;
+  }
+  .choice-effect {
+    font-size: 11.5px;
+    color: var(--cyan);
+    margin-bottom: 3px;
+  }
+  .choice-tradeoff {
+    font-size: 11px;
+    color: var(--muted);
+  }
+  .outcome-panel {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    gap: 12px;
+    height: 100%;
+  }
+  .outcome-banner {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background: #191218;
+    border: 2px solid var(--crimson);
+    border-radius: 6px;
+    padding: 9px 12px;
+  }
+  .outcome-banner.victory {
+    background: #102019;
+    border-color: var(--emerald);
+  }
+  .outcome-title {
+    font-size: 16px;
+    font-weight: 800;
+    color: var(--crimson);
+    letter-spacing: 0.04em;
+  }
+  .outcome-banner.victory .outcome-title { color: var(--emerald); }
+  .outcome-cause {
+    font-size: 12px;
+    color: var(--text);
+    margin: 4px 0;
+  }
+  .outcome-stats {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 4px 10px;
+    font-size: 12px;
+    background: #0d1219;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: 8px 10px;
+  }
+  .credits-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+  }
+  .credits-footer strong { color: var(--text); }
+  #sr-status {
+    position: absolute;
+    top: 0;
+    left: 0;
+    margin: 0;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <div class="brand">
+      <h1>WHEN THE MOUNTAIN CALLS</h1>
+      <span id="seed-badge" class="pill">SEED #0000</span>
+      <span id="phase-badge" class="pill">ASCENT 1/9</span>
+    </div>
+    <div class="controls-bar">
+      <button id="btn-wait" class="btn" type="button">[E] Rest/Camp</button>
+      <button id="btn-retry" class="btn" type="button">[R] Retry Seed</button>
+      <button id="btn-new" class="btn" type="button">[N] New Seed</button>
+      <button id="btn-mute" class="btn" type="button">[M] Audio: Off</button>
+    </div>
+  </header>
+
+  <nav id="pass-ribbon" class="pass-ribbon" aria-label="Nine-region alpine pass"></nav>
+
+  <main class="main-grid">
+    <aside class="sidebar">
+      <section class="card">
+        <div class="card-title">
+          <span>QUEST &amp; TRUE CLUE</span>
+          <span id="quest-status">ACTIVE</span>
+        </div>
+        <div id="quest-name" class="quest-name">Loading quest...</div>
+        <div id="clue-box" class="clue-box"></div>
+      </section>
+
+      <section class="card">
+        <div class="card-title">
+          <span>ADVENTURER (@)</span>
+          <span id="turn-counter">TURN 0</span>
+        </div>
+        <div class="stat-row">
+          <span>HP</span>
+          <div class="bar-track"><div id="bar-hp" class="bar-fill bar-hp"></div></div>
+          <span id="val-hp">16/16</span>
+        </div>
+        <div class="stat-row">
+          <span>WARMTH</span>
+          <div class="bar-track"><div id="bar-warmth" class="bar-fill bar-warmth"></div></div>
+          <span id="val-warmth">14/14</span>
+        </div>
+        <div class="stat-row">
+          <span>STAMINA</span>
+          <div class="bar-track"><div id="bar-stamina" class="bar-fill bar-stamina"></div></div>
+          <span id="val-stamina">10/10</span>
+        </div>
+        <div class="meta-line">
+          <span id="echo-label">Mountain Echo: Calm (0)</span>
+          <span id="region-progress">Ascent 1/9</span>
+        </div>
+      </section>
+
+      <section class="card gear-card">
+        <div class="card-title">
+          <span>GEAR CARRIED (GATES &amp; TACTICS)</span>
+          <span id="gear-count">0/6</span>
+        </div>
+        <div id="gear-list" class="gear-list"></div>
+      </section>
+    </aside>
+
+    <section class="stage">
+      <div class="stage-head">
+        <span id="region-title" class="region-title">1/9 Trailhead</span>
+        <span class="legend">@ You · E Foe · &amp; Gear · ! Clue · ~ Ice · % Belay · = Rope · * Fire</span>
+      </div>
+      <div class="map-wrap">
+        <canvas id="map-canvas" width="880" height="320" aria-label="ASCII mountain pass map"></canvas>
+      </div>
+      <section id="deck" class="deck"></section>
+    </section>
+  </main>
+
+  <footer class="credits-footer">
+    <span><strong>Credits:</strong> Original game &amp; procedural ASCII glyph renderer · Zero external packs/CDNs · Procedural WebAudio SFX</span>
+    <span>Keys: <span class="kbd">WASD</span>/<span class="kbd">Arrows</span> Move · <span class="kbd">1</span><span class="kbd">2</span><span class="kbd">3</span> Tactics · <span class="kbd">E</span> Camp · <span class="kbd">N</span> Seed</span>
+  </footer>
+</div>
+<p id="sr-status" role="status" aria-live="polite"></p>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
